@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from app.db import db
 from app.services.common import emit, now_iso, row_to_dict, rows_to_list
+from app.services.retire import retire_board as settle_retirement
 
 router = APIRouter(tags=["板卡册"])
 
@@ -14,14 +15,21 @@ class BoardIn(BaseModel):
 
 
 @router.get("/板卡")
-def list_boards():
+def list_boards(include_retired: bool = False):
+    """在册列表。默认只回未撤的板；撤册后的板不再进在册投影。"""
     with db() as conn:
-        return rows_to_list(conn.execute("SELECT * FROM boards ORDER BY id").fetchall())
+        if include_retired:
+            rows = conn.execute("SELECT * FROM boards ORDER BY id").fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM boards WHERE retired_at IS NULL ORDER BY id"
+            ).fetchall()
+        return rows_to_list(rows)
 
 
 @router.post("/板卡")
 def create_board(body: BoardIn):
-    with db() as conn:
+    with db(immediate=True) as conn:
         cur = conn.execute(
             "INSERT INTO boards(name, timeout_sec, latch_state, feed_generation, last_feed_at, note) VALUES (?,?,?,?,?,?)",
             (body.name, body.timeout_sec, "开闩", 1, now_iso(), body.note),
@@ -33,20 +41,34 @@ def create_board(body: BoardIn):
 
 @router.post("/板卡/{board_id}/撤册")
 def retire_board(board_id: int):
+    return settle_retirement(board_id)
+
+
+@router.get("/退役缺口")
+def list_retirement_gaps(board_id: int | None = None):
     with db() as conn:
-        b = conn.execute("SELECT * FROM boards WHERE id=?", (board_id,)).fetchone()
-        if not b:
-            raise HTTPException(404, "板不存在")
-        open_miss = conn.execute(
-            "SELECT COUNT(*) AS c FROM miss_ledgers WHERE board_id=? AND status='待补'",
-            (board_id,),
-        ).fetchone()["c"]
-        open_win = conn.execute(
-            "SELECT COUNT(*) AS c FROM reset_windows WHERE board_id=? AND status='开窗'",
-            (board_id,),
-        ).fetchone()["c"]
-        if open_miss or open_win:
-            raise HTTPException(409, "有未收口漏喂或复位窗，拒撤")
-        conn.execute("DELETE FROM boards WHERE id=?", (board_id,))
-        emit(conn, "板卡撤册", f"板#{board_id} 已撤", str(board_id))
-        return {"ok": True, "id": board_id}
+        if board_id is None:
+            rows = conn.execute(
+                "SELECT * FROM retirement_gaps ORDER BY id DESC LIMIT 200"
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM retirement_gaps WHERE board_id=? ORDER BY id DESC",
+                (board_id,),
+            ).fetchall()
+        return rows_to_list(rows)
+
+
+@router.get("/退役收口痕")
+def list_closure_traces(board_id: int | None = None):
+    with db() as conn:
+        if board_id is None:
+            rows = conn.execute(
+                "SELECT * FROM retire_closure_traces ORDER BY id DESC LIMIT 200"
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM retire_closure_traces WHERE board_id=? ORDER BY id DESC",
+                (board_id,),
+            ).fetchall()
+        return rows_to_list(rows)

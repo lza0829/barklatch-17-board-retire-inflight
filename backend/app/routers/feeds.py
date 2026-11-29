@@ -29,10 +29,13 @@ def list_ticks(board_id: int | None = None):
 
 @router.post("/节拍/喂狗")
 def feed(body: FeedIn):
-    with db() as conn:
+    # BEGIN IMMEDIATE：与退役抢同一把写锁，退役收口期间不会半截收下一拍。
+    with db(immediate=True) as conn:
         b = conn.execute("SELECT * FROM boards WHERE id=?", (body.board_id,)).fetchone()
         if not b:
             raise HTTPException(404, "板不存在")
+        if b["retired_at"] is not None:
+            raise HTTPException(409, "板已撤册，喂狗不受理")
         if b["latch_state"] == "已扳闩":
             raise HTTPException(409, "已扳闩，须先走恢复再喂狗")
         now = now_iso()

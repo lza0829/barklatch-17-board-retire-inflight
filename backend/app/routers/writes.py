@@ -27,10 +27,12 @@ def list_writes(board_id: int | None = None):
 
 @router.post("/写口/试写")
 def try_write(body: WriteIn):
-    with db() as conn:
+    with db(immediate=True) as conn:
         b = conn.execute("SELECT * FROM boards WHERE id=?", (body.board_id,)).fetchone()
         if not b:
             raise HTTPException(404, "板不存在")
+        if b["retired_at"] is not None:
+            raise HTTPException(409, "板已撤册，业务写不受理")
         win = conn.execute(
             "SELECT * FROM reset_windows WHERE board_id=? AND status='开窗' ORDER BY id DESC LIMIT 1",
             (body.board_id,),

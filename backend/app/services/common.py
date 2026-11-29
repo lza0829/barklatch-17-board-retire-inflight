@@ -19,3 +19,8 @@ def emit(conn, kind: str, detail: str, ref: str | None = None) -> None:
         "INSERT INTO events(kind, ref, detail, at) VALUES (?, ?, ?, ?)",
         (kind, ref, detail, now_iso()),
     )
+
+
+def get_setting(conn, key: str, default: str) -> str:
+    row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return row["value"] if row else default

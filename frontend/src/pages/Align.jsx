@@ -86,6 +86,43 @@ export default function Align() {
               {JSON.stringify(data.开窗投影 || [], null, 2)}
             </pre>
           </div>
+          <div className="panel">
+            <h3>退役投影 · {data.退役投影?.length || 0}</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>名称</th>
+                  <th>撤册时间</th>
+                  <th>规矩</th>
+                  <th>退役桶#</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.退役投影 || []).map((b) => (
+                  <tr key={b.id}>
+                    <td className="mono">{b.id}</td>
+                    <td>{b.name}</td>
+                    <td className="mono">{b.retired_at}</td>
+                    <td>{b.retire_mode}</td>
+                    <td className="mono">{b.retire_ref}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="panel">
+            <h3>退役缺口桶 · {data.退役缺口桶?.length || 0}</h3>
+            <pre className="mono" style={{ whiteSpace: "pre-wrap", color: "#cbb79a", margin: 0 }}>
+              {JSON.stringify(data.退役缺口桶 || [], null, 2)}
+            </pre>
+          </div>
+          <div className="panel">
+            <h3>强制收口痕 · {data.强制收口痕?.length || 0}</h3>
+            <pre className="mono" style={{ whiteSpace: "pre-wrap", color: "#cbb79a", margin: 0 }}>
+              {JSON.stringify(data.强制收口痕 || [], null, 2)}
+            </pre>
+          </div>
         </>
       )}
     </div>

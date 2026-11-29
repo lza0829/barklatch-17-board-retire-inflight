@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from app.db import db
-from app.services.common import emit, now_iso, row_to_dict, rows_to_list
+from app.services.common import emit, get_setting, now_iso, row_to_dict, rows_to_list
 
 router = APIRouter(tags=["复位闩"])
 
@@ -14,8 +14,7 @@ class TripIn(BaseModel):
 
 
 def _setting(conn, key: str, default: str) -> str:
-    row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
-    return row["value"] if row else default
+    return get_setting(conn, key, default)
 
 
 @router.get("/闩事件")
@@ -33,10 +32,12 @@ def list_latch_events(board_id: int | None = None):
 
 @router.post("/闩/扳闩")
 def trip_latch(body: TripIn):
-    with db() as conn:
+    with db(immediate=True) as conn:
         b = conn.execute("SELECT * FROM boards WHERE id=?", (body.board_id,)).fetchone()
         if not b:
             raise HTTPException(404, "板不存在")
+        if b["retired_at"] is not None:
+            raise HTTPException(409, "板已撤册，扳闩不受理")
         if b["latch_state"] == "已扳闩":
             raise HTTPException(409, "已经扳闩")
         now = now_iso()
@@ -69,10 +70,12 @@ def trip_latch(body: TripIn):
 
 @router.post("/闩/恢复")
 def recover_latch(body: TripIn):
-    with db() as conn:
+    with db(immediate=True) as conn:
         b = conn.execute("SELECT * FROM boards WHERE id=?", (body.board_id,)).fetchone()
         if not b:
             raise HTTPException(404, "板不存在")
+        if b["retired_at"] is not None:
+            raise HTTPException(409, "板已撤册，恢复不受理")
         if b["latch_state"] != "已扳闩":
             raise HTTPException(409, "当前未扳闩")
         now = now_iso()

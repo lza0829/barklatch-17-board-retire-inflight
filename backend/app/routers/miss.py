@@ -27,7 +27,7 @@ def list_miss(board_id: int | None = None):
 
 @router.post("/漏喂/关闭")
 def close_miss(body: CloseIn):
-    with db() as conn:
+    with db(immediate=True) as conn:
         row = conn.execute("SELECT * FROM miss_ledgers WHERE id=?", (body.ledger_id,)).fetchone()
         if not row:
             raise HTTPException(404, "台账不存在")

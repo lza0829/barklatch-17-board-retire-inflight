@@ -19,9 +19,11 @@ async function req(path, options = {}) {
 
 export const api = {
   health: () => req("/健康"),
-  boards: () => req("/板卡"),
+  boards: (includeRetired = false) => req(`/板卡${includeRetired ? "?include_retired=true" : ""}`),
   createBoard: (body) => req("/板卡", { method: "POST", body: JSON.stringify(body) }),
   retireBoard: (id) => req(`/板卡/${id}/撤册`, { method: "POST" }),
+  retirementGaps: (boardId) => req(boardId ? `/退役缺口?board_id=${boardId}` : "/退役缺口"),
+  closureTraces: (boardId) => req(boardId ? `/退役收口痕?board_id=${boardId}` : "/退役收口痕"),
   feeds: (boardId) => req(boardId ? `/节拍?board_id=${boardId}` : "/节拍"),
   feed: (body) => req("/节拍/喂狗", { method: "POST", body: JSON.stringify(body) }),
   latchEvents: (boardId) => req(boardId ? `/闩事件?board_id=${boardId}` : "/闩事件"),
